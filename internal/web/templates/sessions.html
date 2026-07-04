@@ -5,7 +5,7 @@
 </div>
 <table>
 <thead>
-  <tr><th>User</th><th>Session ID</th><th>MAC</th><th>NAS</th><th>Started</th><th>Duration</th><th>Upload</th><th>Download</th><th>Status</th><th>Action</th></tr>
+  <tr><th>User</th><th>Session ID</th><th>MAC</th><th>NAS</th><th>Started</th><th>Duration</th><th>Upload</th><th>Download</th><th>Status</th><th class="no-sort">Action</th></tr>
 </thead>
 <tbody>
 {{range .Sessions}}
@@ -14,11 +14,11 @@
   <td style="font-size:11px;color:#888">{{slice .SessionID 0 (min 8 (len .SessionID))}}</td>
   <td style="font-size:11px;color:#888">{{if .CallingStationID}}{{.CallingStationID}}{{else}}—{{end}}</td>
   <td style="font-size:11px;color:#888">{{.NasIP}}</td>
-  <td style="font-size:12px">{{fmttime .StartedAt}}</td>
-  <td>{{fmtduration .SessionTime}}</td>
-  <td>{{fmtbytes .BytesIn}}</td>
-  <td>{{fmtbytes .BytesOut}}</td>
-  <td>{{if eq .Status "active"}}<span class="badge badge-on">active</span>{{else}}<span class="badge badge-off">stopped</span>{{end}}</td>
+  <td data-sort="{{.StartedAt.Unix}}" style="font-size:12px">{{fmttime .StartedAt}}</td>
+  <td data-sort="{{.SessionTime}}">{{fmtduration .SessionTime}}</td>
+  <td data-sort="{{.BytesIn}}">{{fmtbytes .BytesIn}}</td>
+  <td data-sort="{{.BytesOut}}">{{fmtbytes .BytesOut}}</td>
+  <td data-sort="{{if eq .Status "active"}}1{{else}}0{{end}}">{{if eq .Status "active"}}<span class="badge badge-on">active</span>{{else}}<span class="badge badge-off">stopped</span>{{end}}</td>
   <td>{{if and (eq .Status "active") .NasIP}}<form method="POST" action="/sessions/{{.ID}}/disconnect"><input type="hidden" name="_csrf" value="{{$.CSRFToken}}"><button type="submit" class="btn-danger">disconnect</button></form>{{end}}</td>
 </tr>
 {{else}}

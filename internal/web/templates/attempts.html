@@ -4,20 +4,20 @@
 </div>
 <table>
 <thead>
-  <tr><th>Username</th><th>24h Attempts</th><th>Last Attempt</th><th>Last Outcome</th><th>Status</th><th>Action</th></tr>
+  <tr><th>Username</th><th>24h Attempts</th><th>Last Attempt</th><th>Last Outcome</th><th>Status</th><th class="no-sort">Action</th></tr>
 </thead>
 <tbody>
 {{range .Attempts}}
 <tr>
   <td>{{.Username}}</td>
-  <td>{{if .Count24h}}{{.Count24h}}{{else}}—{{end}}</td>
-  <td style="font-size:12px">{{fmttime .LastAttemptedAt}}</td>
-  <td>{{if eq .LastOutcome "accepted"}}
+  <td data-sort="{{.Count24h}}">{{if .Count24h}}{{.Count24h}}{{else}}—{{end}}</td>
+  <td data-sort="{{.LastAttemptedAt.Unix}}" style="font-size:12px">{{fmttime .LastAttemptedAt}}</td>
+  <td data-sort="{{if eq .LastOutcome "accepted"}}1{{else}}0{{end}}">{{if eq .LastOutcome "accepted"}}
     <span class="badge badge-on">accepted</span>
   {{else}}
     <span class="badge badge-off" {{if .LastPassword}}title="password tried: {{.LastPassword}}"{{end}}>rejected</span>
   {{end}}</td>
-  <td>{{if .IsKnown}}<span class="badge" style="background:#222;color:#888">known</span>{{else}}<span class="badge" style="background:#2a2a1a;color:#cc9900">unknown</span>{{end}}</td>
+  <td data-sort="{{if .IsKnown}}1{{else}}0{{end}}">{{if .IsKnown}}<span class="badge" style="background:#222;color:#888">known</span>{{else}}<span class="badge" style="background:#2a2a1a;color:#cc9900">unknown</span>{{end}}</td>
   <td>{{if .IsKnown}}<a href="/users/{{.UserID}}/edit">edit</a>{{else}}<a class="add-from-attempt" href="/users/new?username={{.Username}}">add</a>{{end}}</td>
 </tr>
 {{else}}

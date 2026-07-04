@@ -11,6 +11,11 @@ main{padding:16px}
 table{border-collapse:collapse;width:100%}
 th,td{text-align:left;padding:4px 8px;border-bottom:1px solid #333}
 th{background:#222;color:#aaa;font-size:12px;text-transform:uppercase}
+th.sortable{cursor:pointer;user-select:none}
+th.sortable:hover{color:#e0e0e0}
+th.sortable::after{content:"";display:inline-block;width:0;height:0;margin-left:4px;vertical-align:middle;border-left:4px solid transparent;border-right:4px solid transparent}
+th.sort-asc::after{border-bottom:5px solid #7eb6ff}
+th.sort-desc::after{border-top:5px solid #7eb6ff}
 tr:hover td{background:#222}
 .badge{display:inline-block;padding:1px 6px;border-radius:2px;font-size:11px}
 .badge-on{background:#1a4a1a;color:#4caf50}
@@ -36,5 +41,55 @@ a{color:#7eb6ff;text-decoration:none}
 {{if .Flash}}<div class="flash flash-{{.FlashType}}">{{.Flash}}</div>{{end}}
 {{template "content" .}}
 </main>
+<script>
+(function() {
+  function cellValue(cell) {
+    if (cell.dataset.sort !== undefined) {
+      var n = parseFloat(cell.dataset.sort);
+      return isNaN(n) ? cell.dataset.sort : n;
+    }
+    var text = cell.textContent.trim();
+    var n = parseFloat(text.replace(/,/g, ''));
+    if (!isNaN(n) && /^-?[\d.,]+$/.test(text)) return n;
+    return text.toLowerCase();
+  }
+
+  function sortTable(table, colIndex, th, headers) {
+    var tbody = table.tBodies[0];
+    if (!tbody) return;
+    var dir = th.dataset.sortDir === 'asc' ? 'desc' : 'asc';
+    headers.forEach(function(h) {
+      h.dataset.sortDir = '';
+      h.classList.remove('sort-asc', 'sort-desc');
+    });
+    th.dataset.sortDir = dir;
+    th.classList.add(dir === 'asc' ? 'sort-asc' : 'sort-desc');
+    var mult = dir === 'asc' ? 1 : -1;
+    var rows = Array.prototype.slice.call(tbody.rows).filter(function(r) {
+      return r.cells.length > colIndex;
+    });
+    rows.sort(function(a, b) {
+      var av = cellValue(a.cells[colIndex]);
+      var bv = cellValue(b.cells[colIndex]);
+      if (av < bv) return -1 * mult;
+      if (av > bv) return 1 * mult;
+      return 0;
+    });
+    rows.forEach(function(r) { tbody.appendChild(r); });
+  }
+
+  document.querySelectorAll('table').forEach(function(table) {
+    if (!table.tHead || !table.tHead.rows.length) return;
+    var headers = Array.prototype.slice.call(table.tHead.rows[0].cells);
+    headers.forEach(function(th, idx) {
+      if (th.classList.contains('no-sort')) return;
+      th.classList.add('sortable');
+      th.addEventListener('click', function() {
+        sortTable(table, idx, th, headers);
+      });
+    });
+  });
+})();
+</script>
 </body>
 </html>
