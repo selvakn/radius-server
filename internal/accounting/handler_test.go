@@ -123,7 +123,7 @@ func TestAccounting_Stop(t *testing.T) {
 	if len(active) != 0 {
 		t.Errorf("expected 0 active sessions after stop, got %d", len(active))
 	}
-	all, _ := d.ListSessionsByUser("carol")
+	all, _ := d.ListSessions("carol", time.Time{})
 	if len(all) != 1 {
 		t.Fatalf("expected 1 session for carol, got %d", len(all))
 	}
@@ -149,7 +149,7 @@ func TestAccounting_StartStopCycle(t *testing.T) {
 	if len(active) != 1 {
 		t.Errorf("expected 1 active session, got %d", len(active))
 	}
-	recent, _ := d.ListRecentSessions(10)
+	recent, _ := d.ListSessions("", time.Time{})
 	if len(recent) != 3 {
 		t.Errorf("expected 3 total sessions, got %d", len(recent))
 	}

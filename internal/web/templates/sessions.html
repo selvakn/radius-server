@@ -1,20 +1,26 @@
 {{define "content"}}
 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
   <strong>Sessions{{if .Username}} — {{.Username}}{{end}} ({{len .Sessions}})</strong>
-  <span><a href="/">users</a>{{if .Username}} · <a href="/sessions">all sessions</a>{{end}}</span>
+  <span><a href="/">users</a>{{if .Username}} · <a href="/sessions?period={{.Period}}">all sessions</a>{{end}}</span>
+</div>
+<div style="margin-bottom:12px">
+  {{if eq .Period "today"}}<strong>today</strong>{{else}}<a href="/sessions?period=today{{if .Username}}&user={{.Username}}{{end}}">today</a>{{end}} ·
+  {{if eq .Period "week"}}<strong>this week</strong>{{else}}<a href="/sessions?period=week{{if .Username}}&user={{.Username}}{{end}}">this week</a>{{end}} ·
+  {{if eq .Period "month"}}<strong>this month</strong>{{else}}<a href="/sessions?period=month{{if .Username}}&user={{.Username}}{{end}}">this month</a>{{end}}
 </div>
 <table>
 <thead>
-  <tr><th>User</th><th>Session ID</th><th>MAC</th><th>NAS</th><th>Started</th><th>Duration</th><th>Upload</th><th>Download</th><th>Status</th><th class="no-sort">Action</th></tr>
+  <tr><th>User</th><th>Session ID</th><th>MAC</th><th>NAS</th><th>Started</th><th>Ended</th><th>Duration</th><th>Upload</th><th>Download</th><th>Status</th><th class="no-sort">Action</th></tr>
 </thead>
 <tbody>
 {{range .Sessions}}
 <tr>
-  <td><a href="/sessions?user={{.Username}}">{{.Username}}</a></td>
+  <td><a href="/sessions?user={{.Username}}&period={{$.Period}}">{{.Username}}</a></td>
   <td style="font-size:11px;color:#888">{{slice .SessionID 0 (min 8 (len .SessionID))}}</td>
   <td style="font-size:11px;color:#888">{{if .CallingStationID}}{{.CallingStationID}}{{else}}—{{end}}</td>
   <td style="font-size:11px;color:#888">{{.NasIP}}</td>
   <td data-sort="{{.StartedAt.Unix}}" style="font-size:12px">{{fmttime .StartedAt}}</td>
+  {{if and (eq .Status "stopped") .StoppedAt}}<td data-sort="{{.StoppedAt.Unix}}" style="font-size:12px">{{fmttime .StoppedAt}}</td>{{else}}<td data-sort="0" style="font-size:12px">—</td>{{end}}
   <td data-sort="{{.SessionTime}}">{{fmtduration .SessionTime}}</td>
   <td data-sort="{{.BytesIn}}">{{fmtbytes .BytesIn}}</td>
   <td data-sort="{{.BytesOut}}">{{fmtbytes .BytesOut}}</td>
@@ -22,7 +28,7 @@
   <td>{{if and (eq .Status "active") .NasIP}}<form method="POST" action="/sessions/{{.ID}}/disconnect"><input type="hidden" name="_csrf" value="{{$.CSRFToken}}"><button type="submit" class="btn-danger">disconnect</button></form>{{end}}</td>
 </tr>
 {{else}}
-<tr><td colspan="10" style="color:#666;padding:16px 8px">no sessions</td></tr>
+<tr><td colspan="11" style="color:#666;padding:16px 8px">no sessions</td></tr>
 {{end}}
 </tbody>
 </table>

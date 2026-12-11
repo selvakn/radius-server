@@ -44,7 +44,7 @@ func TestSessionStop(t *testing.T) {
 	if len(active) != 0 {
 		t.Errorf("expected 0 active after stop")
 	}
-	byUser, _ := d.ListSessionsByUser("carol")
+	byUser, _ := d.ListSessions("carol", time.Time{})
 	if len(byUser) != 1 || byUser[0].Status != "stopped" {
 		t.Errorf("expected stopped session for carol")
 	}
@@ -111,16 +111,65 @@ func TestGetActiveSessionsByUser_ReturnsOnlyActive(t *testing.T) {
 	}
 }
 
-func TestListRecentSessions(t *testing.T) {
+func TestListSessions_FiltersByPeriod(t *testing.T) {
 	d := openTestDB(t)
-	for _, id := range []string{"r1", "r2", "r3"} {
-		_ = d.UpsertSessionStart(id, "eve", "10.0.0.1", "", time.Now())
+	now := time.Now()
+	since := now.Add(-24 * time.Hour)
+	old := now.Add(-72 * time.Hour)
+
+	_ = d.UpsertSessionStart("old-stopped", "eve", "10.0.0.1", "", old)
+	_ = d.StopSession("old-stopped", 0, 0, 0, "User-Request", old.Add(time.Hour))
+	_ = d.UpsertSessionStart("old-active", "eve", "10.0.0.1", "", old)
+	_ = d.UpsertSessionStart("ended-in-period", "eve", "10.0.0.1", "", old)
+	_ = d.StopSession("ended-in-period", 0, 0, 0, "User-Request", now)
+	_ = d.UpsertSessionStart("started-in-period", "mallory", "10.0.0.1", "", now)
+	_ = d.StopSession("started-in-period", 0, 0, 0, "User-Request", now)
+
+	cases := map[string][]string{
+		"":    {"old-active", "ended-in-period", "started-in-period"},
+		"eve": {"old-active", "ended-in-period"},
 	}
-	recent, err := d.ListRecentSessions(10)
+	for username, want := range cases {
+		got, err := d.ListSessions(username, since)
+		if err != nil {
+			t.Fatalf("list %q: %v", username, err)
+		}
+		ids := make(map[string]bool)
+		for _, s := range got {
+			ids[s.SessionID] = true
+		}
+		if len(got) != len(want) {
+			t.Errorf("user %q: expected %v, got %v", username, want, ids)
+		}
+		for _, id := range want {
+			if !ids[id] {
+				t.Errorf("user %q: missing %s", username, id)
+			}
+		}
+	}
+}
+
+func TestConnectionTimes(t *testing.T) {
+	d := openTestDB(t)
+	base := time.Date(2026, 3, 1, 10, 0, 0, 0, time.UTC)
+
+	_ = d.UpsertSessionStart("c1", "alice", "10.0.0.1", "", base)
+	_ = d.StopSession("c1", 0, 0, 0, "User-Request", base.Add(time.Hour))
+	_ = d.UpsertSessionStart("c2", "alice", "10.0.0.1", "", base.Add(2*time.Hour))
+	_ = d.UpsertSessionStart("c3", "bob", "10.0.0.1", "", base)
+
+	times, err := d.ConnectionTimes()
 	if err != nil {
-		t.Fatalf("recent: %v", err)
+		t.Fatalf("connection times: %v", err)
 	}
-	if len(recent) != 3 {
-		t.Errorf("expected 3, got %d", len(recent))
+	alice := times["alice"]
+	if !alice.LastConnected.Equal(base.Add(2 * time.Hour)) {
+		t.Errorf("alice last connected: %v", alice.LastConnected)
+	}
+	if !alice.LastDisconnected.Equal(base.Add(time.Hour)) {
+		t.Errorf("alice last disconnected: %v", alice.LastDisconnected)
+	}
+	if !times["bob"].LastDisconnected.IsZero() {
+		t.Errorf("bob should have no disconnect: %v", times["bob"].LastDisconnected)
 	}
 }

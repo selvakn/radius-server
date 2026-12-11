@@ -25,19 +25,14 @@ func (s *Server) handleGetAttempts(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleGetSessions(w http.ResponseWriter, r *http.Request) {
 	username := r.URL.Query().Get("user")
-	var sessions []db.Session
-	var err error
-	if username != "" {
-		sessions, err = s.db.ListSessionsByUser(username)
-	} else {
-		sessions, err = s.db.ListRecentSessions(200)
-	}
+	period, since := periodStart(r.URL.Query().Get("period"), time.Now())
+	sessions, err := s.db.ListSessions(username, since)
 	if err != nil {
 		http.Error(w, "database error", http.StatusInternalServerError)
 		return
 	}
 	sess := sessionFromContext(r.Context())
-	data := pageData{Sessions: sessions, Username: username, CSRFToken: sess.CSRFToken}
+	data := pageData{Sessions: sessions, Username: username, Period: period, CSRFToken: sess.CSRFToken}
 	s.renderLayout(w, "sessions.html", data)
 }
 
@@ -92,8 +87,19 @@ func (s *Server) handleGetUsers(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		usage = map[string]db.MonthlyUsage{}
 	}
+	connections, err := s.db.ConnectionTimes()
+	if err != nil {
+		connections = map[string]db.ConnectionTimes{}
+	}
 	sess := sessionFromContext(r.Context())
-	s.renderUsers(w, users, online, usage, sess.CSRFToken, flashFromCookie(r))
+	s.renderUsers(w, pageData{
+		Users:             users,
+		OnlineUsers:       online,
+		CurrentMonthUsage: usage,
+		Connections:       connections,
+		CSRFToken:         sess.CSRFToken,
+		Flash:             flashFromCookie(r),
+	})
 	clearFlash(w)
 }
 
