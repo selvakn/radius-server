@@ -72,7 +72,7 @@ func TestSendDisconnect_Timeout(t *testing.T) {
 }
 
 func TestSendDisconnect_IncludesSessionAttributes(t *testing.T) {
-	var received *radius.Packet
+	packets := make(chan *radius.Packet, 1)
 	pc, _ := net.ListenPacket("udp", "127.0.0.1:0")
 	addr := pc.LocalAddr().String()
 	go func() {
@@ -80,7 +80,7 @@ func TestSendDisconnect_IncludesSessionAttributes(t *testing.T) {
 		buf := make([]byte, 4096)
 		n, remoteAddr, _ := pc.ReadFrom(buf)
 		pkt, _ := radius.Parse(buf[:n], []byte(testSecret))
-		received = pkt
+		packets <- pkt
 		resp := pkt.Response(radius.CodeDisconnectACK)
 		encoded, _ := resp.Encode()
 		_, _ = pc.WriteTo(encoded, remoteAddr)
@@ -91,7 +91,10 @@ func TestSendDisconnect_IncludesSessionAttributes(t *testing.T) {
 	defer cancel()
 	_ = coa.SendDisconnect(ctx, addr, testSecret, "my-session-id", "myuser")
 
-	if received == nil {
+	var received *radius.Packet
+	select {
+	case received = <-packets:
+	case <-ctx.Done():
 		t.Fatal("no packet received")
 	}
 	if rfc2866.AcctSessionID_GetString(received) != "my-session-id" {

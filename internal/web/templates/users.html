@@ -5,15 +5,18 @@
 </div>
 <table>
 <thead>
-  <tr><th>Username</th><th>Status</th><th>Online</th><th>Down (Mbps)</th><th>Up (Mbps)</th><th>Upload (mo)</th><th>Download (mo)</th><th class="no-sort">Actions</th></tr>
+  <tr><th>Username</th><th>Status</th><th>Online</th><th>Last connected</th><th>Last disconnected</th><th>Down (Mbps)</th><th>Up (Mbps)</th><th>Upload (mo)</th><th>Download (mo)</th><th class="no-sort">Actions</th></tr>
 </thead>
 <tbody>
 {{range .Users}}
 {{$usage := index $.CurrentMonthUsage .Username}}
+{{$conn := index $.Connections .Username}}
 <tr>
   <td>{{.Username}}</td>
   <td data-sort="{{if .Enabled}}1{{else}}0{{end}}">{{if .Enabled}}<span class="badge badge-on">on</span>{{else}}<span class="badge badge-off">off</span>{{end}}</td>
   <td data-sort="{{if index $.OnlineUsers .Username}}1{{else}}0{{end}}">{{if index $.OnlineUsers .Username}}<span class="badge badge-on">online</span>{{else}}<span class="badge" style="background:#222;color:#666">offline</span>{{end}}</td>
+  <td data-sort="{{if $conn.LastConnected.IsZero}}0{{else}}{{$conn.LastConnected.Unix}}{{end}}" style="font-size:12px">{{fmttime $conn.LastConnected}}</td>
+  <td data-sort="{{if $conn.LastDisconnected.IsZero}}0{{else}}{{$conn.LastDisconnected.Unix}}{{end}}" style="font-size:12px">{{fmttime $conn.LastDisconnected}}</td>
   <td data-sort="{{deref .DownloadRate}}">{{if .DownloadRate}}{{mbps .DownloadRate}}{{else}}—{{end}}</td>
   <td data-sort="{{deref .UploadRate}}">{{if .UploadRate}}{{mbps .UploadRate}}{{else}}—{{end}}</td>
   <td data-sort="{{$usage.BytesIn}}">{{fmtbytes $usage.BytesIn}}</td>

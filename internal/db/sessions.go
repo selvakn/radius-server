@@ -125,11 +125,17 @@ func (d *DB) ListActiveSessions() ([]Session, error) {
 	return scanSessions(rows)
 }
 
-func (d *DB) ListSessionsByUser(username string) ([]Session, error) {
+// ListSessions returns active sessions plus those started or stopped at or after since.
+// An empty username matches all users.
+func (d *DB) ListSessions(username string, since time.Time) ([]Session, error) {
+	from := since.UTC().Format("2006-01-02 15:04:05")
 	rows, err := d.sql.Query(`
 		SELECT id, session_id, username, nas_ip, calling_station_id, started_at, updated_at,
 		       stopped_at, bytes_in, bytes_out, session_time, terminate_cause, status
-		FROM sessions WHERE username = ? ORDER BY started_at DESC LIMIT 100`, username)
+		FROM sessions
+		WHERE (? = '' OR username = ?)
+		  AND (status = 'active' OR started_at >= ? OR stopped_at >= ?)
+		ORDER BY started_at DESC`, username, username, from, from)
 	if err != nil {
 		return nil, fmt.Errorf("list sessions: %w", err)
 	}
@@ -137,16 +143,34 @@ func (d *DB) ListSessionsByUser(username string) ([]Session, error) {
 	return scanSessions(rows)
 }
 
-func (d *DB) ListRecentSessions(limit int) ([]Session, error) {
+type ConnectionTimes struct {
+	LastConnected    time.Time
+	LastDisconnected time.Time
+}
+
+func (d *DB) ConnectionTimes() (map[string]ConnectionTimes, error) {
 	rows, err := d.sql.Query(`
-		SELECT id, session_id, username, nas_ip, calling_station_id, started_at, updated_at,
-		       stopped_at, bytes_in, bytes_out, session_time, terminate_cause, status
-		FROM sessions ORDER BY started_at DESC LIMIT ?`, limit)
+		SELECT username,
+		       MAX(started_at),
+		       MAX(CASE WHEN status = 'stopped' THEN stopped_at END)
+		FROM sessions GROUP BY username`)
 	if err != nil {
-		return nil, fmt.Errorf("list recent sessions: %w", err)
+		return nil, fmt.Errorf("connection times: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
-	return scanSessions(rows)
+	times := make(map[string]ConnectionTimes)
+	for rows.Next() {
+		var username string
+		var connected, disconnected interface{}
+		if err := rows.Scan(&username, &connected, &disconnected); err != nil {
+			return nil, fmt.Errorf("scan connection times: %w", err)
+		}
+		times[username] = ConnectionTimes{
+			LastConnected:    parseTime(connected),
+			LastDisconnected: parseTime(disconnected),
+		}
+	}
+	return times, rows.Err()
 }
 
 func scanSessions(rows *sql.Rows) ([]Session, error) {

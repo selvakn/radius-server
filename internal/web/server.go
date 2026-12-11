@@ -214,6 +214,8 @@ type pageData struct {
 	OnlineUsers       map[string]bool
 	CurrentMonthUsage map[string]db.MonthlyUsage
 	MonthlyHistory    []db.MonthlyUsage
+	Connections       map[string]db.ConnectionTimes
+	Period            string
 }
 
 func (s *Server) renderLogin(w http.ResponseWriter, errMsg string) {
@@ -226,12 +228,10 @@ func (s *Server) renderLogin(w http.ResponseWriter, errMsg string) {
 	_ = t.ExecuteTemplate(w, "login.html", map[string]string{"Error": errMsg})
 }
 
-func (s *Server) renderUsers(w http.ResponseWriter, users []db.User, online map[string]bool, usage map[string]db.MonthlyUsage, csrf, flash string) {
-	flashType := "ok"
-	if flash == "" {
-		flashType = ""
+func (s *Server) renderUsers(w http.ResponseWriter, data pageData) {
+	if data.Flash != "" {
+		data.FlashType = "ok"
 	}
-	data := pageData{Users: users, OnlineUsers: online, CurrentMonthUsage: usage, CSRFToken: csrf, Flash: flash, FlashType: flashType}
 	s.renderLayout(w, "users.html", data)
 }
 
